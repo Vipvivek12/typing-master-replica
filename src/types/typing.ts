@@ -6,6 +6,16 @@ export type NavTab =
   | 'statistics'
   | 'settings';
 
+export type LegalRoute = 'privacy-policy' | 'terms-of-use' | 'contact';
+
+export type AppRoute =
+  | NavTab
+  | 'ssc-chsl-typing-test'
+  | '10-minute-typing-test'
+  | LegalRoute;
+
+export type TestPreset = 'default' | 'ssc-chsl' | '10-minute';
+
 export type FingerId =
   | 'left-pinky'
   | 'left-ring'

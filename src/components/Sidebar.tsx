@@ -11,7 +11,7 @@ import {
 import type { NavTab, UserSettings } from '../types/typing';
 
 interface SidebarProps {
-  activeTab: NavTab;
+  activeTab: NavTab | null;
   onSelectTab: (tab: NavTab) => void;
   settings: UserSettings;
   completedExercises: number;
@@ -53,7 +53,7 @@ export function Sidebar({
             <Keyboard className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h1 className="text-base font-bold tracking-tight text-white">Typing Master Replica</h1>
+            <h1 className="text-base font-bold tracking-tight text-white">TypeSprint</h1>
             <p className="text-xs font-medium text-sky-400">Touch Typing Studio</p>
           </div>
         </div>

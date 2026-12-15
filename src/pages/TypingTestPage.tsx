@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Award, Clock, FileText, Monitor, Play, Printer, Sparkles, User } from 'lucide-react';
 import { ClassicTypingTest } from '../components/ClassicTypingTest';
+import { ExamGuideSection } from '../components/ExamGuideSection';
 import { PrintableCertificate } from '../components/PrintableCertificate';
 import { PrintableResultsReport } from '../components/PrintableResultsReport';
 import { TypingArena, type TypingResultPayload } from '../components/TypingArena';
 import { TEST_PASSAGES } from '../data/tests';
 import type {
+  AppRoute,
   NavTab,
   SessionRecord,
   SoundTheme,
   TestPassage,
+  TestPreset,
   TestReportData,
   UserSettings,
 } from '../types/typing';
@@ -18,7 +21,9 @@ import { createSessionId } from '../utils/storage';
 interface TypingTestPageProps {
   settings: UserSettings;
   sessions: SessionRecord[];
+  testPreset?: TestPreset;
   onSelectTab: (tab: NavTab) => void;
+  onNavigateRoute: (route: AppRoute) => void;
   onToggleSound: () => void;
   onSelectSoundTheme: (theme: SoundTheme) => void;
   onUpdateUserName: (name: string) => void;
@@ -42,13 +47,16 @@ const DURATION_OPTIONS = [
   { label: '1 Minute', seconds: 60 },
   { label: '2 Minutes', seconds: 120 },
   { label: '5 Minutes', seconds: 300 },
+  { label: '10 Minutes', seconds: 600 },
   { label: 'Full Passage', seconds: 0 },
 ];
 
 export function TypingTestPage({
   settings,
   sessions,
+  testPreset = 'default',
   onSelectTab,
+  onNavigateRoute,
   onToggleSound,
   onSelectSoundTheme,
   onUpdateUserName,
@@ -57,11 +65,22 @@ export function TypingTestPage({
 }: TypingTestPageProps) {
   const [themeMode, setThemeMode] = useState<TestThemeMode>('classic');
   const [selectedPassageId, setSelectedPassageId] = useState(TEST_PASSAGES[0].id);
-  const [selectedDurationSec, setSelectedDurationSec] = useState(60);
+  const [selectedDurationSec, setSelectedDurationSec] = useState(() =>
+    testPreset === 'ssc-chsl' || testPreset === '10-minute' ? 600 : 60
+  );
   const [isTesting, setIsTesting] = useState(false);
   const [lastResult, setLastResult] = useState<TypingResultPayload | null>(null);
   const [lastReport, setLastReport] = useState<TestReportData | null>(null);
   const [modernPrintView, setModernPrintView] = useState<'results' | 'certificate' | null>(null);
+
+  useEffect(() => {
+    if (testPreset === 'ssc-chsl' || testPreset === '10-minute') {
+      setSelectedDurationSec(600);
+      setIsTesting(false);
+      setLastResult(null);
+      setLastReport(null);
+    }
+  }, [testPreset]);
 
   const selectedPassage = useMemo(
     () => TEST_PASSAGES.find((p) => p.id === selectedPassageId) ?? TEST_PASSAGES[0],
@@ -70,6 +89,9 @@ export function TypingTestPage({
 
   // Repeat passage text for longer timed tests so user never runs out of words
   const effectiveText = useMemo(() => {
+    if (selectedDurationSec >= 600) {
+      return Array.from({ length: 6 }, () => selectedPassage.text).join(' ');
+    }
     if (selectedDurationSec >= 300) {
       return `${selectedPassage.text} ${selectedPassage.text} ${selectedPassage.text}`;
     }
@@ -91,8 +113,36 @@ export function TypingTestPage({
 
   const themeSwitcher = (
     <div className="mx-auto mb-5 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs print:hidden">
-      <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase">
-        <span>Test Interface Theme</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-slate-500 uppercase">Test Mode:</span>
+        {(
+          [
+            { route: 'typing-test' as AppRoute, preset: 'default' as TestPreset, label: 'All Tests' },
+            {
+              route: 'ssc-chsl-typing-test' as AppRoute,
+              preset: 'ssc-chsl' as TestPreset,
+              label: 'SSC CHSL (35 WPM)',
+            },
+            {
+              route: '10-minute-typing-test' as AppRoute,
+              preset: '10-minute' as TestPreset,
+              label: '10-Minute Test',
+            },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.route}
+            type="button"
+            onClick={() => onNavigateRoute(item.route)}
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+              testPreset === item.preset
+                ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
       <div className="inline-flex rounded-xl bg-slate-100 p-1">
         <button
@@ -133,11 +183,14 @@ export function TypingTestPage({
         <ClassicTypingTest
           settings={settings}
           sessions={sessions}
+          testPreset={testPreset}
           onSelectTab={onSelectTab}
+          onNavigateRoute={onNavigateRoute}
           onSelectSoundTheme={onSelectSoundTheme}
           onUpdateUserName={onUpdateUserName}
           onSaveResult={onSaveClassicTest}
         />
+        <ExamGuideSection preset={testPreset} onNavigateRoute={onNavigateRoute} />
       </div>
     );
   }
@@ -225,7 +278,7 @@ export function TypingTestPage({
                 <Award className="h-7 w-7" />
               </div>
               <div className="mt-2 text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">
-                Typing Master Replica Certificate
+                TypeSprint Certificate
               </div>
               <h3 className="mt-2 text-2xl font-extrabold text-slate-900">
                 {settings.userName.trim() || 'Guest'}
@@ -305,7 +358,7 @@ export function TypingTestPage({
             <Clock className="h-3.5 w-3.5" />
             Select Test Duration
           </label>
-          <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
             {DURATION_OPTIONS.map((opt) => (
               <button
                 key={opt.label}
@@ -373,6 +426,7 @@ export function TypingTestPage({
           </button>
         </div>
       </div>
+      <ExamGuideSection preset={testPreset} onNavigateRoute={onNavigateRoute} />
     </div>
   );
 }

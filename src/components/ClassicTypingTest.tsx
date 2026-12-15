@@ -8,12 +8,15 @@ import {
   X,
 } from 'lucide-react';
 import { CLASSIC_TEST_PASSAGES } from '../data/tests';
+import { PRIVACY_SECTIONS, SITE_BRAND, TERMS_SECTIONS } from '../data/legalContent';
 import type {
+  AppRoute,
   ClassicTestPassage,
   KeyStat,
   NavTab,
   SessionRecord,
   SoundTheme,
+  TestPreset,
   TestReportData,
   UserSettings,
   WordBreakdownEntry,
@@ -29,7 +32,9 @@ import type { TypingResultPayload } from './TypingArena';
 interface ClassicTypingTestProps {
   settings: UserSettings;
   sessions: SessionRecord[];
+  testPreset?: TestPreset;
   onSelectTab: (tab: NavTab) => void;
+  onNavigateRoute?: (route: AppRoute) => void;
   onSelectSoundTheme: (theme: SoundTheme) => void;
   onUpdateUserName: (name: string) => void;
   onSaveResult: (
@@ -42,6 +47,7 @@ interface ClassicTypingTestProps {
 
 type ClassicScreen = 'setup' | 'active' | 'results';
 type ModalKind = 'results' | 'certificate' | 'assessment' | 'about' | null;
+type AboutModalTab = 'about' | 'privacy' | 'terms' | 'contact';
 
 interface WordToken {
   word: string;
@@ -180,14 +186,16 @@ function OvalCountdownPie({ progress }: { progress: number }) {
 export function ClassicTypingTest({
   settings,
   sessions,
+  testPreset = 'default',
   onSelectTab,
+  onNavigateRoute,
   onSelectSoundTheme,
   onUpdateUserName,
   onSaveResult,
 }: ClassicTypingTestProps) {
   const [screen, setScreen] = useState<ClassicScreen>('setup');
-  const [selectedPassageId, setSelectedPassageId] = useState<string>(
-    CLASSIC_TEST_PASSAGES[0].id
+  const [selectedPassageId, setSelectedPassageId] = useState<string>(() =>
+    testPreset === '10-minute' ? 'classic-bright-future' : 'classic-ssc-chsl'
   );
   const [customText, setCustomText] = useState<string>(
     CLASSIC_TEST_PASSAGES.find((p) => p.isCustom)?.text ?? ''
@@ -195,7 +203,23 @@ export function ClassicTypingTest({
   const [durationMin, setDurationMin] = useState<number>(10);
   const [selectedCompletedId, setSelectedCompletedId] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ModalKind>(null);
+  const [aboutTab, setAboutTab] = useState<AboutModalTab>('about');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+
+  // Sync preset selection when navigating between /typing-test, /ssc-chsl-typing-test, /10-minute-typing-test
+  useEffect(() => {
+    if (testPreset === 'ssc-chsl') {
+      setSelectedPassageId('classic-ssc-chsl');
+      setDurationMin(10);
+      setScreen('setup');
+      setResultState(null);
+    } else if (testPreset === '10-minute') {
+      setSelectedPassageId('classic-bright-future');
+      setDurationMin(10);
+      setScreen('setup');
+      setResultState(null);
+    }
+  }, [testPreset]);
 
   // Active test state
   const [typedWords, setTypedWords] = useState<TypedWordEntry[]>([]);
@@ -621,7 +645,13 @@ export function ClassicTypingTest({
     { label: 'GAMES', onClick: () => onSelectTab('games') },
     { label: 'STATISTICS', onClick: () => onSelectTab('statistics') },
     { label: 'SETTINGS', onClick: () => onSelectTab('settings') },
-    { label: 'ABOUT', onClick: () => setActiveModal('about') },
+    {
+      label: 'ABOUT',
+      onClick: () => {
+        setAboutTab('about');
+        setActiveModal('about');
+      },
+    },
   ];
 
   // Helper to get TestReportData for full-page PrintableResultsReport / PrintableCertificate / Assessment
@@ -753,7 +783,7 @@ export function ClassicTypingTest({
         <div className="flex items-center gap-2.5">
           <DottedTLogo size={36} />
           <span className="text-xl font-extrabold italic tracking-tight text-[#0078D7] sm:text-2xl">
-            Typing Master Replica
+            TypeSprint
           </span>
         </div>
 
@@ -1303,7 +1333,7 @@ export function ClassicTypingTest({
               <div className="mt-6 flex items-center gap-2 border-t border-[#D6DCE5] pt-3">
                 <DottedTLogo size={24} />
                 <span className="text-xs font-extrabold italic text-[#0078D7]">
-                  Typing Master Replica
+                  TypeSprint
                 </span>
               </div>
             </>
@@ -1423,9 +1453,9 @@ export function ClassicTypingTest({
                 <DottedTLogo size={28} />
                 <h3 className="text-base font-bold text-[#0F294A]">
                   {activeModal === 'results' && 'Typing Test Results Report'}
-                  {activeModal === 'certificate' && 'Typing Master Replica Certificate'}
+                  {activeModal === 'certificate' && 'TypeSprint Certificate'}
                   {activeModal === 'assessment' && 'Detailed Assessment Report'}
-                  {activeModal === 'about' && 'About Typing Master Replica'}
+                  {activeModal === 'about' && 'About TypeSprint'}
                 </h3>
               </div>
               <button
@@ -1438,15 +1468,119 @@ export function ClassicTypingTest({
             </div>
 
             {activeModal === 'about' ? (
-              <div className="mt-4 space-y-2 text-sm text-slate-600">
-                <p>
-                  <strong>Typing Master Replica</strong> combines a classic TypingMaster 12
-                  assessment interface with modern touch-typing lessons, arcade speed games,
-                  custom weak-key drills, and live analytics.
-                </p>
-                <p className="text-xs text-slate-500">
-                  Candidate: {settings.userName} • Speed Goal: {settings.goalWpm} WPM
-                </p>
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2.5">
+                  {(
+                    [
+                      { id: 'about', label: 'About' },
+                      { id: 'privacy', label: 'Privacy Policy' },
+                      { id: 'terms', label: 'Terms of Use' },
+                      { id: 'contact', label: 'Contact Us' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setAboutTab(tab.id)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                        aboutTab === tab.id
+                          ? 'bg-[#0078D7] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {aboutTab === 'about' && (
+                  <div className="space-y-2 text-sm text-slate-600">
+                    <p>
+                      <strong>TypeSprint</strong> combines a classic TypingMaster 12 assessment
+                      interface with modern touch-typing lessons, arcade speed games, custom
+                      weak-key drills, and live analytics.
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Candidate: {settings.userName} • Speed Goal: {settings.goalWpm} WPM
+                    </p>
+                  </div>
+                )}
+
+                {aboutTab === 'privacy' && (
+                  <div className="max-h-72 space-y-3 overflow-y-auto pr-1 text-xs leading-relaxed text-slate-600">
+                    {PRIVACY_SECTIONS.map((sec) => (
+                      <div key={sec.heading}>
+                        <div className="font-bold text-slate-800">{sec.heading}</div>
+                        <p className="mt-0.5">{sec.body}</p>
+                      </div>
+                    ))}
+                    {onNavigateRoute && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onNavigateRoute('privacy-policy');
+                        }}
+                        className="mt-2 inline-block font-bold text-[#0078D7] hover:underline"
+                      >
+                        Open full Privacy Policy page →
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {aboutTab === 'terms' && (
+                  <div className="max-h-72 space-y-3 overflow-y-auto pr-1 text-xs leading-relaxed text-slate-600">
+                    {TERMS_SECTIONS.map((sec) => (
+                      <div key={sec.heading}>
+                        <div className="font-bold text-slate-800">{sec.heading}</div>
+                        <p className="mt-0.5">{sec.body}</p>
+                      </div>
+                    ))}
+                    {onNavigateRoute && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onNavigateRoute('terms-of-use');
+                        }}
+                        className="mt-2 inline-block font-bold text-[#0078D7] hover:underline"
+                      >
+                        Open full Terms of Use page →
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {aboutTab === 'contact' && (
+                  <div className="space-y-3 text-xs leading-relaxed text-slate-600">
+                    <p>
+                      Need help with TypeSprint, want to report an issue, or suggest a new exam
+                      practice passage? Reach out anytime.
+                    </p>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="font-bold text-slate-800">Support Email</div>
+                      <a
+                        href={`mailto:${SITE_BRAND.supportEmail}`}
+                        className="mt-0.5 inline-block font-semibold text-[#0078D7] hover:underline"
+                      >
+                        {SITE_BRAND.supportEmail}
+                      </a>
+                    </div>
+                    {onNavigateRoute && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onNavigateRoute('contact');
+                        }}
+                        className="inline-block font-bold text-[#0078D7] hover:underline"
+                      >
+                        Open Contact Us form →
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : printableTarget ? (
               <div className="mt-4 space-y-4">

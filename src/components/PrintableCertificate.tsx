@@ -84,7 +84,7 @@ export function PrintableCertificate({ report, onClose }: PrintableCertificatePr
               {/* Circular Emblem & Brand */}
               <CertificateEmblem />
               <div className="mt-2 text-xs font-extrabold tracking-[0.25em] text-[#0F62C5] uppercase">
-                Typing Master Replica
+                TypeSprint
               </div>
 
               {/* Certificate Title */}
@@ -184,10 +184,10 @@ export function PrintableCertificate({ report, onClose }: PrintableCertificatePr
                     style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                     className="px-6 text-base font-bold italic text-[#0F294A]"
                   >
-                    Typing Master Replica
+                    TypeSprint
                   </div>
                   <div className="mt-1 border-t border-slate-400 px-6 pt-1 text-xs font-semibold tracking-wide text-slate-600 uppercase">
-                    Typing Master Replica Assessment
+                    TypeSprint Assessment
                   </div>
                 </div>
               </div>

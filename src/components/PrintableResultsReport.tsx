@@ -48,7 +48,7 @@ export function PrintableResultsReport({ report, onClose }: PrintableResultsRepo
         </button>
 
         <div className="text-xs font-semibold text-slate-500">
-          Printable TypingMaster Results Report
+          Printable TypeSprint Results Report
         </div>
 
         <button
@@ -66,7 +66,7 @@ export function PrintableResultsReport({ report, onClose }: PrintableResultsRepo
         {/* Top Header Bar */}
         <header className="flex items-center justify-between border-b border-black pb-1.5 text-[11px] text-neutral-800">
           <span>
-            Typing Test completed | {formatShortDate(report.timestamp)} | Typing Master Replica
+            Typing Test completed | {formatShortDate(report.timestamp)} | TypeSprint
           </span>
           <span>Page 1</span>
         </header>

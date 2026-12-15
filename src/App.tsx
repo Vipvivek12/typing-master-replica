@@ -6,10 +6,12 @@ import { LESSONS } from './data/lessons';
 import { CoursesPage } from './pages/CoursesPage';
 import { CustomReviewPage } from './pages/CustomReviewPage';
 import { GamesPage } from './pages/GamesPage';
+import { LegalPages } from './pages/LegalPages';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatisticsPage } from './pages/StatisticsPage';
 import { TypingTestPage } from './pages/TypingTestPage';
 import type {
+  AppRoute,
   AppState,
   DrillProgressSnapshot,
   GameDifficulty,
@@ -21,6 +23,14 @@ import type {
   UserSettings,
 } from './types/typing';
 import {
+  getActiveTabForRoute,
+  getPathForRoute,
+  getTestPresetForRoute,
+  isLegalRoute,
+  parseRouteFromLocation,
+  ROUTE_META,
+} from './utils/routing';
+import {
   addSession,
   createSessionId,
   INITIAL_STATE,
@@ -30,40 +40,47 @@ import {
 } from './utils/storage';
 import { SOUND_PROFILES } from './utils/sound';
 
-const TAB_TITLES: Record<NavTab, { title: string; desc: string }> = {
-  studying: {
-    title: 'Studying — Touch Typing Course',
-    desc: 'Structured 12-lesson curriculum from Home Row to Speed Mastery',
-  },
-  'typing-test': {
-    title: 'Typing Speed Test',
-    desc: 'Timed speed & accuracy assessments with printable certificate',
-  },
-  games: {
-    title: 'Typing Games',
-    desc: 'Sharpen reflexes and burst speed with interactive arcade drills',
-  },
-  'custom-review': {
-    title: 'Custom Review & Practice',
-    desc: 'Target your trickiest keys or practice with your own custom text',
-  },
-  statistics: {
-    title: 'Progress & Statistics',
-    desc: 'Track WPM growth, key accuracy heatmaps, and session history',
-  },
-  settings: {
-    title: 'Settings & Profile',
-    desc: 'Configure speed units, audio feedback, visual guides, and data',
-  },
-};
-
 export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
-  const [activeTab, setActiveTab] = useState<NavTab>('studying');
+  const [activeRoute, setActiveRoute] = useState<AppRoute>(() =>
+    parseRouteFromLocation()
+  );
 
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveRoute(parseRouteFromLocation());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const meta = ROUTE_META[activeRoute];
+    document.title = meta.documentTitle;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute('content', meta.metaDescription);
+    }
+  }, [activeRoute]);
+
+  const navigateTo = useCallback((route: AppRoute) => {
+    const targetPath = getPathForRoute(route);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ route }, '', targetPath);
+    }
+    setActiveRoute(route);
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (tab: NavTab) => {
+      navigateTo(tab);
+    },
+    [navigateTo]
+  );
 
   const totalExercises = useMemo(
     () => LESSONS.reduce((sum, l) => sum + l.exercises.length, 0),
@@ -380,27 +397,29 @@ export function App() {
     setState(INITIAL_STATE);
   }, []);
 
-  const headerInfo = TAB_TITLES[activeTab];
+  const headerInfo = ROUTE_META[activeRoute];
+  const activeTab = getActiveTabForRoute(activeRoute);
+  const testPreset = getTestPresetForRoute(activeRoute);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         settings={state.settings}
         completedExercises={completedExercises}
         totalExercises={totalExercises}
         avgWpm={avgWpm}
       />
 
-      <main className="flex-1 overflow-y-auto print:overflow-visible print:bg-white">
+      <main className="flex flex-1 flex-col overflow-y-auto print:overflow-visible print:bg-white">
         <header className="border-b border-slate-200 bg-white px-6 py-4 print:hidden">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
             <div>
               <h1 className="text-lg font-extrabold text-slate-900 sm:text-xl">
-                {headerInfo.title}
+                {headerInfo.headerTitle}
               </h1>
-              <p className="text-xs text-slate-500">{headerInfo.desc}</p>
+              <p className="text-xs text-slate-500">{headerInfo.headerDesc}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <QuickSoundSwitcher
@@ -408,14 +427,14 @@ export function App() {
                 onSelectSoundTheme={handleSelectSoundTheme}
               />
               <div className="hidden rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 ring-1 ring-sky-200 sm:block">
-                Typing Master Replica
+                TypeSprint
               </div>
             </div>
           </div>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-8 print:p-0">
-          {activeTab === 'studying' && (
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
+          {activeRoute === 'studying' && (
             <CoursesPage
               settings={state.settings}
               completions={state.completions}
@@ -428,11 +447,15 @@ export function App() {
             />
           )}
 
-          {activeTab === 'typing-test' && (
+          {(activeRoute === 'typing-test' ||
+            activeRoute === 'ssc-chsl-typing-test' ||
+            activeRoute === '10-minute-typing-test') && (
             <TypingTestPage
               settings={state.settings}
               sessions={state.sessions}
-              onSelectTab={setActiveTab}
+              testPreset={testPreset}
+              onSelectTab={handleSelectTab}
+              onNavigateRoute={navigateTo}
               onToggleSound={handleToggleSound}
               onSelectSoundTheme={handleSelectSoundTheme}
               onUpdateUserName={handleUpdateUserName}
@@ -441,7 +464,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'games' && (
+          {activeRoute === 'games' && (
             <GamesPage
               soundTheme={state.settings.soundTheme}
               highScores={state.gameHighScores}
@@ -449,7 +472,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'custom-review' && (
+          {activeRoute === 'custom-review' && (
             <CustomReviewPage
               settings={state.settings}
               keyStats={state.keyStats}
@@ -458,7 +481,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'statistics' && (
+          {activeRoute === 'statistics' && (
             <StatisticsPage
               settings={state.settings}
               completions={state.completions}
@@ -467,14 +490,97 @@ export function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
+          {activeRoute === 'settings' && (
             <SettingsPage
               state={state}
               onUpdateSettings={handleUpdateSettings}
               onResetAll={handleResetAll}
             />
           )}
+
+          {isLegalRoute(activeRoute) && (
+            <LegalPages route={activeRoute} onNavigateRoute={navigateTo} />
+          )}
         </div>
+
+        <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500 print:hidden">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+              <span className="font-bold text-slate-700">
+                © {new Date().getFullYear()} TypeSprint
+              </span>
+              <a
+                href="/typing-test"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('typing-test');
+                }}
+                className="hover:text-sky-700 hover:underline"
+              >
+                Typing Test
+              </a>
+              <a
+                href="/ssc-chsl-typing-test"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('ssc-chsl-typing-test');
+                }}
+                className="hover:text-sky-700 hover:underline"
+              >
+                SSC CHSL Test
+              </a>
+              <a
+                href="/10-minute-typing-test"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('10-minute-typing-test');
+                }}
+                className="hover:text-sky-700 hover:underline"
+              >
+                10-Minute Test
+              </a>
+            </div>
+
+            <nav aria-label="Footer legal links" className="flex flex-wrap items-center gap-4">
+              <a
+                href="/privacy-policy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('privacy-policy');
+                }}
+                className={`font-medium hover:text-sky-700 hover:underline ${
+                  activeRoute === 'privacy-policy' ? 'font-bold text-sky-700' : ''
+                }`}
+              >
+                Privacy Policy
+              </a>
+              <a
+                href="/terms-of-use"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('terms-of-use');
+                }}
+                className={`font-medium hover:text-sky-700 hover:underline ${
+                  activeRoute === 'terms-of-use' ? 'font-bold text-sky-700' : ''
+                }`}
+              >
+                Terms of Use
+              </a>
+              <a
+                href="/contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('contact');
+                }}
+                className={`font-medium hover:text-sky-700 hover:underline ${
+                  activeRoute === 'contact' ? 'font-bold text-sky-700' : ''
+                }`}
+              >
+                Contact Us
+              </a>
+            </nav>
+          </div>
+        </footer>
       </main>
     </div>
   );
