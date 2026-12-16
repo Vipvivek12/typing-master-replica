@@ -128,21 +128,7 @@ export const CLASSIC_TEST_PASSAGES: ClassicTestPassage[] = [
       'Our operations committee reviewed the revised shipping timetable and approved the regional distribution budget for the upcoming fiscal quarter. Please forward the signed vendor agreements to the procurement office by Wednesday morning so onboarding can begin on schedule.\n' +
       "We appreciate your team's diligence and look forward to reviewing the initial performance metrics during next month's briefing.",
   },
-   {
-    id: 'Antique-CHSLEXAM ',
-    title: 'INDIA WHERE VARIETIES THRIVES',
-    passSummary: 'CHSL OFFICIAL TEST (Accuracy 96%) (Net Speed 35 wpm)',
-    passAccuracy: 96,
-    passNetWpm: 35,
-    defaultDurationMin: 10,
-    text:
-      'India is a vast and diverse country that encompasses numerous cultures, languages, and traditions. This South Asian country is home to over a billion people who coexist and contribute their unique perspectives to society. India's history is rich and complex, filled with legends, kingdoms, and revolutions that have shaped its current identity.\n' +
-      'The diversity of India is evident in its religions. Hinduism, Buddhism, Islam, Christianity, Sikhism, and many other religions thrive here side by side, creating a fascinating religious tapestry. The range of religions reflects the country's history and spirit of tolerance, where ancient temples, grand mosques, peaceful monasteries, and historic churches stand within the same neighborhoods. Festivals like Diwali, Eid, Christmas, Gurpurab, and Holi are celebrated with shared enthusiasm across communities.\n' +
-      "Beyond faith, linguistic variety defines the nation. Hundreds of languages and thousands of dialects are spoken across its twenty-eight states and eight union territories. From Hindi and Bengali in the north and east to Tamil, Telugu, Kannada, and Malayalam in the south, each language carries centuries of literature, poetry, and folklore.",
-      "Geography adds another layer to this remarkable mosaic. The snow-capped peaks of the Himalayas guard the northern border, giving rise to mighty rivers like the Ganges and the Brahmaputra. Further south lie fertile plains, arid deserts, dense tropical forests, and a vast coastline stretching along the Arabian Sea and the Bay of Bengal. Despite regional differences in cuisine, clothing, and customs, a deep sense of unity binds the people together, making India a vibrant example of harmony in diversity.",
-
-  },
-{
+  {
     id: 'Antique-CHSLEXAM',
     title: 'INDIA WHERE VARIETIES THRIVE',
     passSummary: 'CHSL OFFICIAL TEST (Accuracy 96%) (Net Speed 35 wpm)',
@@ -155,7 +141,7 @@ export const CLASSIC_TEST_PASSAGES: ClassicTestPassage[] = [
       "Beyond faith, linguistic variety defines the nation. Hundreds of languages and thousands of dialects are spoken across its twenty-eight states and eight union territories. From Hindi and Bengali in the north and east to Tamil, Telugu, Kannada, and Malayalam in the south, each language carries centuries of literature, poetry, and folklore.\n" +
       "Geography adds another layer to this remarkable mosaic. The snow-capped peaks of the Himalayas guard the northern border, giving rise to mighty rivers like the Ganges and the Brahmaputra. Further south lie fertile plains, arid deserts, dense tropical forests, and a vast coastline stretching along the Arabian Sea and the Bay of Bengal. Despite regional differences in cuisine, clothing, and customs, a deep sense of unity binds the people together, making India a vibrant example of harmony in diversity.",
   },
-{
+  {
     id: 'classic-custom',
     title: 'Custom Text',
     passSummary: 'Practice with your own custom text (Accuracy 94%) (Net Speed 30 wpm)',
