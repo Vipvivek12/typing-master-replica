@@ -80,6 +80,22 @@ export interface ClassicTestPassage {
   text: string;
 }
 
+export interface SavedCustomTest {
+  id: string;
+  title: string;
+  text: string;
+  targetWpm: number;
+  minAccuracy: number;
+  createdAt: number;
+}
+
+export interface CustomTestDraft {
+  title: string;
+  text: string;
+  targetWpm: number;
+  minAccuracy: number;
+}
+
 export interface KeyStat {
   hits: number;
   errors: number;

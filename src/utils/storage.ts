@@ -1,6 +1,8 @@
 import type {
   AppState,
+  CustomTestDraft,
   KeyStat,
+  SavedCustomTest,
   SessionRecord,
   StudyProgress,
   UserSettings,
@@ -8,6 +10,18 @@ import type {
 import { normalizeSoundTheme } from './sound';
 
 const STORAGE_KEY = 'typing_master_replica_state_v1';
+const CUSTOM_TESTS_STORAGE_KEY = 'typing_master_custom_tests_v1';
+const CUSTOM_DRAFT_STORAGE_KEY = 'typing_master_custom_draft_v1';
+
+export const DEFAULT_CUSTOM_TARGET_WPM = 35;
+export const DEFAULT_CUSTOM_MIN_ACCURACY = 94;
+
+export const DEFAULT_CUSTOM_DRAFT: CustomTestDraft = {
+  title: '',
+  text: '',
+  targetWpm: DEFAULT_CUSTOM_TARGET_WPM,
+  minAccuracy: DEFAULT_CUSTOM_MIN_ACCURACY,
+};
 
 export const DEFAULT_STUDY_PROGRESS: StudyProgress = {
   lastLessonId: null,
@@ -118,4 +132,98 @@ export function createSessionId(): string {
 
 export function addSession(sessions: SessionRecord[], session: SessionRecord): SessionRecord[] {
   return [session, ...sessions].slice(0, 100);
+}
+
+export function normalizeCustomPassageText(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/\t/g, ' ')
+    .trim();
+}
+
+export function clampCustomTargets(targetWpm: number, minAccuracy: number): {
+  targetWpm: number;
+  minAccuracy: number;
+} {
+  const safeWpm = Number.isFinite(targetWpm)
+    ? Math.max(5, Math.min(250, Math.round(targetWpm)))
+    : DEFAULT_CUSTOM_TARGET_WPM;
+  const safeAccuracy = Number.isFinite(minAccuracy)
+    ? Math.max(50, Math.min(100, Math.round(minAccuracy)))
+    : DEFAULT_CUSTOM_MIN_ACCURACY;
+  return { targetWpm: safeWpm, minAccuracy: safeAccuracy };
+}
+
+export function createCustomTestId(): string {
+  return `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function loadCustomTests(): SavedCustomTest[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TESTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is Partial<SavedCustomTest> =>
+          Boolean(item && typeof item === 'object' && typeof item.text === 'string')
+      )
+      .map((item, index) => {
+        const targets = clampCustomTargets(
+          typeof item.targetWpm === 'number' ? item.targetWpm : DEFAULT_CUSTOM_TARGET_WPM,
+          typeof item.minAccuracy === 'number' ? item.minAccuracy : DEFAULT_CUSTOM_MIN_ACCURACY
+        );
+        return {
+          id: typeof item.id === 'string' && item.id ? item.id : `custom-${index}-${Date.now()}`,
+          title:
+            typeof item.title === 'string' && item.title.trim()
+              ? item.title.trim()
+              : `Custom Test ${index + 1}`,
+          text: normalizeCustomPassageText(item.text ?? ''),
+          targetWpm: targets.targetWpm,
+          minAccuracy: targets.minAccuracy,
+          createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+        };
+      })
+      .filter((item) => item.text.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomTests(tests: SavedCustomTest[]): void {
+  try {
+    localStorage.setItem(CUSTOM_TESTS_STORAGE_KEY, JSON.stringify(tests));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadCustomDraft(): CustomTestDraft {
+  try {
+    const raw = localStorage.getItem(CUSTOM_DRAFT_STORAGE_KEY);
+    if (!raw) return DEFAULT_CUSTOM_DRAFT;
+    const parsed = JSON.parse(raw) as Partial<CustomTestDraft>;
+    const targets = clampCustomTargets(
+      typeof parsed.targetWpm === 'number' ? parsed.targetWpm : DEFAULT_CUSTOM_TARGET_WPM,
+      typeof parsed.minAccuracy === 'number' ? parsed.minAccuracy : DEFAULT_CUSTOM_MIN_ACCURACY
+    );
+    return {
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      text: typeof parsed.text === 'string' ? parsed.text : '',
+      targetWpm: targets.targetWpm,
+      minAccuracy: targets.minAccuracy,
+    };
+  } catch {
+    return DEFAULT_CUSTOM_DRAFT;
+  }
+}
+
+export function saveCustomDraft(draft: CustomTestDraft): void {
+  try {
+    localStorage.setItem(CUSTOM_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota errors
+  }
 }

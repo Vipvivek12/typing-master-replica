@@ -4,7 +4,10 @@ import {
   ArrowRightCircle,
   CheckCircle2,
   Info,
+  Pencil,
+  Plus,
   Printer,
+  Trash2,
   X,
 } from 'lucide-react';
 import { CLASSIC_TEST_PASSAGES } from '../data/tests';
@@ -12,8 +15,10 @@ import { PRIVACY_SECTIONS, SITE_BRAND, TERMS_SECTIONS } from '../data/legalConte
 import type {
   AppRoute,
   ClassicTestPassage,
+  CustomTestDraft,
   KeyStat,
   NavTab,
+  SavedCustomTest,
   SessionRecord,
   SoundTheme,
   TestPreset,
@@ -23,7 +28,8 @@ import type {
 } from '../types/typing';
 import { formatDuration } from '../utils/metrics';
 import { playKeySound, playSuccessChime } from '../utils/sound';
-import { createSessionId } from '../utils/storage';
+import { createSessionId, normalizeCustomPassageText } from '../utils/storage';
+import { CustomTestBuilder } from './CustomTestBuilder';
 import { PrintableCertificate } from './PrintableCertificate';
 import { PrintableResultsReport } from './PrintableResultsReport';
 import { QuickSoundSwitcher } from './QuickSoundSwitcher';
@@ -33,6 +39,25 @@ interface ClassicTypingTestProps {
   settings: UserSettings;
   sessions: SessionRecord[];
   testPreset?: TestPreset;
+  customTests: SavedCustomTest[];
+  customDraft: CustomTestDraft;
+  onChangeCustomDraft: (next: CustomTestDraft) => void;
+  onSaveNewCustomTest: (payload: {
+    title: string;
+    text: string;
+    targetWpm: number;
+    minAccuracy: number;
+  }) => SavedCustomTest;
+  onUpdateCustomTest: (
+    id: string,
+    payload: {
+      title: string;
+      text: string;
+      targetWpm: number;
+      minAccuracy: number;
+    }
+  ) => void;
+  onDeleteCustomTest: (id: string) => void;
   onSelectTab: (tab: NavTab) => void;
   onNavigateRoute?: (route: AppRoute) => void;
   onSelectSoundTheme: (theme: SoundTheme) => void;
@@ -187,6 +212,12 @@ export function ClassicTypingTest({
   settings,
   sessions,
   testPreset = 'default',
+  customTests,
+  customDraft,
+  onChangeCustomDraft,
+  onSaveNewCustomTest,
+  onUpdateCustomTest,
+  onDeleteCustomTest,
   onSelectTab,
   onNavigateRoute,
   onSelectSoundTheme,
@@ -197,9 +228,11 @@ export function ClassicTypingTest({
   const [selectedPassageId, setSelectedPassageId] = useState<string>(() =>
     testPreset === '10-minute' ? 'classic-bright-future' : 'classic-ssc-chsl'
   );
-  const [customText, setCustomText] = useState<string>(
-    CLASSIC_TEST_PASSAGES.find((p) => p.isCustom)?.text ?? ''
-  );
+  const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [activePassageOverride, setActivePassageOverride] =
+    useState<ClassicTestPassage | null>(null);
+  const [builderError, setBuilderError] = useState<string | null>(null);
   const [durationMin, setDurationMin] = useState<number>(10);
   const [selectedCompletedId, setSelectedCompletedId] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ModalKind>(null);
@@ -211,11 +244,15 @@ export function ClassicTypingTest({
     if (testPreset === 'ssc-chsl') {
       setSelectedPassageId('classic-ssc-chsl');
       setDurationMin(10);
+      setEditingCustomId(null);
+      setActivePassageOverride(null);
       setScreen('setup');
       setResultState(null);
     } else if (testPreset === '10-minute') {
       setSelectedPassageId('classic-bright-future');
       setDurationMin(10);
+      setEditingCustomId(null);
+      setActivePassageOverride(null);
       setScreen('setup');
       setResultState(null);
     }
@@ -238,19 +275,78 @@ export function ClassicTypingTest({
   const activeTypedCursorRef = useRef<HTMLSpanElement | null>(null);
   const finishLockRef = useRef<boolean>(false);
 
-  const selectedPassage = useMemo(() => {
-    const found =
-      CLASSIC_TEST_PASSAGES.find((p) => p.id === selectedPassageId) ??
-      CLASSIC_TEST_PASSAGES[0];
-    if (found.isCustom) {
-      return { ...found, text: customText.trim() || found.text };
+  const builtInPassages = useMemo(
+    () => CLASSIC_TEST_PASSAGES.filter((p) => !p.isCustom),
+    []
+  );
+
+  const customPassageMeta = useMemo(
+    () => CLASSIC_TEST_PASSAGES.find((p) => p.isCustom),
+    []
+  );
+
+  const selectedSavedCustom = useMemo(
+    () => customTests.find((t) => t.id === selectedPassageId) ?? null,
+    [customTests, selectedPassageId]
+  );
+
+  const editingCustomTest = useMemo(
+    () => (editingCustomId ? customTests.find((t) => t.id === editingCustomId) ?? null : null),
+    [customTests, editingCustomId]
+  );
+
+  const selectedPassage: ClassicTestPassage = useMemo(() => {
+    if (selectedPassageId === 'classic-custom') {
+      const normalized = normalizeCustomPassageText(customDraft.text);
+      return {
+        id: 'classic-custom',
+        title: customDraft.title.trim() || 'Custom Text',
+        passSummary: `Practice with your own custom text (Accuracy ${customDraft.minAccuracy}%) (Net Speed ${customDraft.targetWpm} wpm)`,
+        passAccuracy: customDraft.minAccuracy,
+        passNetWpm: customDraft.targetWpm,
+        defaultDurationMin: customPassageMeta?.defaultDurationMin ?? 3,
+        isCustom: true,
+        text: normalized,
+      };
     }
-    return found;
-  }, [customText, selectedPassageId]);
+
+    if (selectedSavedCustom) {
+      const words = selectedSavedCustom.text.trim()
+        ? selectedSavedCustom.text.trim().split(/\s+/).length
+        : 0;
+      return {
+        id: selectedSavedCustom.id,
+        title: selectedSavedCustom.title,
+        passSummary: `Custom test • ${words} words (Accuracy ${selectedSavedCustom.minAccuracy}%) (Net Speed ${selectedSavedCustom.targetWpm} wpm)`,
+        passAccuracy: selectedSavedCustom.minAccuracy,
+        passNetWpm: selectedSavedCustom.targetWpm,
+        defaultDurationMin: 3,
+        isCustom: true,
+        text: selectedSavedCustom.text,
+      };
+    }
+
+    return (
+      builtInPassages.find((p) => p.id === selectedPassageId) ??
+      builtInPassages[0]
+    );
+  }, [
+    builtInPassages,
+    customDraft.minAccuracy,
+    customDraft.targetWpm,
+    customDraft.text,
+    customDraft.title,
+    customPassageMeta?.defaultDurationMin,
+    selectedPassageId,
+    selectedSavedCustom,
+  ]);
+
+  const runningPassage =
+    screen !== 'setup' && activePassageOverride ? activePassageOverride : selectedPassage;
 
   // Build repeating token list so user never runs out of text during long 10/15m tests
   const tokens = useMemo(() => {
-    const base = tokenizePassage(selectedPassage.text);
+    const base = tokenizePassage(runningPassage.text);
     if (base.length === 0) return [];
     const targetWords = Math.max(120, durationMin * 85);
     const expanded: WordToken[] = [];
@@ -258,7 +354,7 @@ export function ClassicTypingTest({
       expanded.push(...base);
     }
     return expanded;
-  }, [durationMin, selectedPassage.text]);
+  }, [durationMin, runningPassage.text]);
 
   const completedTests = useMemo(
     () => sessions.filter((s) => s.mode === 'test'),
@@ -333,14 +429,14 @@ export function ClassicTypingTest({
           : 100;
 
       const passed =
-        accuracy >= selectedPassage.passAccuracy &&
-        netWpm >= selectedPassage.passNetWpm;
+        accuracy >= runningPassage.passAccuracy &&
+        netWpm >= runningPassage.passNetWpm;
 
       const candidateName = settings.userName.trim() || 'Guest';
       const reportData: TestReportData = {
         id: createSessionId(),
         userName: candidateName,
-        testTitle: selectedPassage.title,
+        testTitle: runningPassage.title,
         timestamp: Date.now(),
         timeUsedSec,
         totalDurationSec: durationMin * 60,
@@ -348,8 +444,8 @@ export function ClassicTypingTest({
         netWpm,
         accuracy,
         passed,
-        passAccuracy: selectedPassage.passAccuracy,
-        passNetWpm: selectedPassage.passNetWpm,
+        passAccuracy: runningPassage.passAccuracy,
+        passNetWpm: runningPassage.passNetWpm,
         grossStrokes: typedCount,
         wordErrorCount,
         wordBreakdown,
@@ -372,7 +468,7 @@ export function ClassicTypingTest({
 
       playSuccessChime(soundTheme);
       setResultState({
-        passage: selectedPassage,
+        passage: runningPassage,
         durationMin,
         timeUsedSec,
         grossWpm,
@@ -389,10 +485,12 @@ export function ClassicTypingTest({
       });
       setScreen('results');
     },
-    [durationMin, selectedPassage, settings.userName, soundTheme, tokens]
+    [durationMin, runningPassage, settings.userName, soundTheme, tokens]
   );
 
-  const handleStartTest = () => {
+  const beginActiveSession = (overridePassage: ClassicTestPassage | null) => {
+    setBuilderError(null);
+    setActivePassageOverride(overridePassage);
     setTypedWords([]);
     setCurrentInput('');
     setElapsedMs(0);
@@ -405,6 +503,34 @@ export function ClassicTypingTest({
     finishLockRef.current = false;
     setScreen('active');
     window.setTimeout(() => typingBoxRef.current?.focus(), 40);
+  };
+
+  const handleStartTest = () => {
+    if (selectedPassageId === 'classic-custom' && !normalizeCustomPassageText(customDraft.text)) {
+      setBuilderError('Please paste or type a practice passage before starting.');
+      return;
+    }
+    setEditingCustomId(null);
+    beginActiveSession(null);
+  };
+
+  const handleStartCustomImmediately = (payload: {
+    title: string;
+    text: string;
+    targetWpm: number;
+    minAccuracy: number;
+  }) => {
+    const words = payload.text.trim().split(/\s+/).length;
+    beginActiveSession({
+      id: editingCustomId ?? 'classic-custom-immediate',
+      title: payload.title,
+      passSummary: `Custom test • ${words} words (Accuracy ${payload.minAccuracy}%) (Net Speed ${payload.targetWpm} wpm)`,
+      passAccuracy: payload.minAccuracy,
+      passNetWpm: payload.targetWpm,
+      defaultDurationMin: durationMin,
+      isCustom: true,
+      text: payload.text,
+    });
   };
 
   // Timer loop during active test
@@ -840,9 +966,25 @@ export function ClassicTypingTest({
                     1
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="mb-1.5 text-sm font-bold text-[#1E293B]">Test Text</div>
-                    <div className="h-36 overflow-y-auto rounded-xs border border-[#9BB8D8] bg-white p-0.5 text-[13px]">
-                      {CLASSIC_TEST_PASSAGES.map((passage) => {
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[#1E293B]">Test Text</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCustomId(null);
+                          setConfirmDeleteId(null);
+                          setBuilderError(null);
+                          setSelectedPassageId('classic-custom');
+                          setDurationMin(customPassageMeta?.defaultDurationMin ?? 3);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xs border border-[#8DB6E8] bg-[#EEF6FF] px-2 py-0.5 text-[11px] font-bold text-[#0F62C5] transition hover:bg-[#DCEBFF]"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Create Custom Test
+                      </button>
+                    </div>
+                    <div className="h-40 overflow-y-auto rounded-xs border border-[#9BB8D8] bg-white p-0.5 text-[13px]">
+                      {builtInPassages.map((passage) => {
                         const isSelected = passage.id === selectedPassageId;
                         return (
                           <button
@@ -851,6 +993,9 @@ export function ClassicTypingTest({
                             onClick={() => {
                               setSelectedPassageId(passage.id);
                               setDurationMin(passage.defaultDurationMin);
+                              setEditingCustomId(null);
+                              setConfirmDeleteId(null);
+                              setBuilderError(null);
                             }}
                             className={`block w-full truncate px-2.5 py-1 text-left transition-colors ${
                               isSelected
@@ -862,15 +1007,151 @@ export function ClassicTypingTest({
                           </button>
                         );
                       })}
+
+                      {customTests.map((custom) => {
+                        const isSelected = custom.id === selectedPassageId;
+                        const isConfirmingDelete = confirmDeleteId === custom.id;
+                        return (
+                          <div
+                            key={custom.id}
+                            className={`flex items-center justify-between gap-1.5 px-2 py-1 transition-colors ${
+                              isSelected
+                                ? 'bg-[#0078D7] text-white'
+                                : 'text-slate-800 hover:bg-[#EAF3FC]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPassageId(custom.id);
+                                setEditingCustomId(null);
+                                setConfirmDeleteId(null);
+                                setBuilderError(null);
+                              }}
+                              title={custom.title}
+                              className={`min-w-0 flex-1 truncate text-left ${
+                                isSelected ? 'font-semibold text-white' : ''
+                              }`}
+                            >
+                              [Custom] {custom.title}
+                            </button>
+
+                            {isSelected && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                {isConfirmingDelete ? (
+                                  <>
+                                    <span className="text-[10px] font-semibold text-white/90">
+                                      Delete?
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onDeleteCustomTest(custom.id);
+                                        setConfirmDeleteId(null);
+                                        if (editingCustomId === custom.id) {
+                                          setEditingCustomId(null);
+                                        }
+                                        if (selectedPassageId === custom.id) {
+                                          setSelectedPassageId(
+                                            builtInPassages[0]?.id ?? 'classic-ssc-chsl'
+                                          );
+                                        }
+                                      }}
+                                      className="rounded-xs bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-rose-500"
+                                    >
+                                      Yes
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      className="rounded-xs bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-white/30"
+                                    >
+                                      No
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setConfirmDeleteId(null);
+                                        setBuilderError(null);
+                                        setEditingCustomId(custom.id);
+                                      }}
+                                      title="Edit custom test"
+                                      className="inline-flex items-center gap-0.5 rounded-xs bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-white/30"
+                                    >
+                                      <Pencil className="h-2.5 w-2.5" />
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(custom.id)}
+                                      title="Delete custom test"
+                                      className="inline-flex items-center gap-0.5 rounded-xs bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-rose-500"
+                                    >
+                                      <Trash2 className="h-2.5 w-2.5" />
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPassageId('classic-custom');
+                          setDurationMin(customPassageMeta?.defaultDurationMin ?? 3);
+                          setEditingCustomId(null);
+                          setConfirmDeleteId(null);
+                          setBuilderError(null);
+                        }}
+                        className={`block w-full truncate px-2.5 py-1 text-left transition-colors ${
+                          selectedPassageId === 'classic-custom'
+                            ? 'bg-[#0078D7] font-semibold text-white'
+                            : 'text-slate-800 hover:bg-[#EAF3FC]'
+                        }`}
+                      >
+                        Custom Text
+                      </button>
                     </div>
 
-                    {selectedPassage.isCustom && (
-                      <textarea
-                        value={customText}
-                        onChange={(e) => setCustomText(e.target.value)}
-                        rows={2}
-                        placeholder="Enter or paste your custom test passage..."
-                        className="mt-2 w-full rounded-xs border border-[#9BB8D8] bg-slate-50 px-2.5 py-1.5 font-serif text-xs text-slate-800 outline-none focus:border-[#0078D7] focus:bg-white"
+                    {(selectedPassageId === 'classic-custom' || editingCustomTest !== null) && (
+                      <CustomTestBuilder
+                        variant="classic"
+                        mode={editingCustomTest ? 'edit' : 'create'}
+                        draft={customDraft}
+                        editingTest={editingCustomTest}
+                        externalError={builderError}
+                        onChangeDraft={(next) => {
+                          setBuilderError(null);
+                          onChangeCustomDraft(next);
+                        }}
+                        onSaveNew={(payload) => {
+                          const saved = onSaveNewCustomTest(payload);
+                          setBuilderError(null);
+                          setEditingCustomId(null);
+                          setSelectedPassageId(saved.id);
+                        }}
+                        onSaveEdit={(id, payload) => {
+                          onUpdateCustomTest(id, payload);
+                          setBuilderError(null);
+                          setEditingCustomId(null);
+                          setSelectedPassageId(id);
+                        }}
+                        onStartImmediately={handleStartCustomImmediately}
+                        onCancel={
+                          editingCustomTest
+                            ? () => {
+                                setEditingCustomId(null);
+                                setBuilderError(null);
+                              }
+                            : undefined
+                        }
                       />
                     )}
 
