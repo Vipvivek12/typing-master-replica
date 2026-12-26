@@ -869,7 +869,7 @@ export function ClassicTypingTest({
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-y-auto bg-[#EEF3F8] px-5 py-4 print:static print:h-auto print:w-auto print:overflow-visible print:bg-white print:p-0 sm:px-10 sm:py-6'
-          : 'relative overflow-hidden rounded-2xl border border-[#CEDBE8] bg-[#EEF3F8] px-4 py-6 print:border-0 print:bg-white print:p-0 sm:px-8 sm:py-8'
+          : 'relative overflow-hidden rounded-2xl border border-[#CEDBE8] bg-[#EEF3F8] px-4 py-6 print:overflow-visible print:border-0 print:bg-white print:p-0 sm:px-8 sm:py-8'
       }
     >
       {/* Dedicated Full-Page Printable Results Report or Certificate */}

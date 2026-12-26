@@ -10,6 +10,7 @@ import { LegalPages } from './pages/LegalPages';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatisticsPage } from './pages/StatisticsPage';
 import { TypingTestPage } from './pages/TypingTestPage';
+import { VerifyCertificatePage } from './pages/VerifyCertificatePage';
 import type {
   AppRoute,
   AppState,
@@ -496,6 +497,10 @@ export function App() {
               onUpdateSettings={handleUpdateSettings}
               onResetAll={handleResetAll}
             />
+          )}
+
+          {activeRoute === 'verify' && (
+            <VerifyCertificatePage onNavigateRoute={navigateTo} />
           )}
 
           {isLegalRoute(activeRoute) && (

@@ -41,6 +41,14 @@ export const ROUTE_META: Record<AppRoute, RouteMeta> = {
     metaDescription:
       'Test your typing stamina and accuracy with a free 10-minute online typing test on TypeSprint. Get net WPM, error hits, and a printable certificate.',
   },
+  verify: {
+    path: '/verify',
+    documentTitle: 'Verify Certificate — TypeSprint',
+    headerTitle: 'Certificate Verification',
+    headerDesc: 'Verify the authenticity and tamper-proof checksum of a TypeSprint certificate',
+    metaDescription:
+      'Verify an official TypeSprint typing proficiency certificate using its QR code or verification link.',
+  },
   games: {
     path: '/games',
     documentTitle: 'Free Typing Games — Bubble Pop & Word Rush — TypeSprint',
@@ -105,6 +113,7 @@ const PATH_TO_ROUTE: Record<string, AppRoute> = {
   '/typing-test': 'typing-test',
   '/ssc-chsl-typing-test': 'ssc-chsl-typing-test',
   '/10-minute-typing-test': '10-minute-typing-test',
+  '/verify': 'verify',
   '/games': 'games',
   '/custom-review': 'custom-review',
   '/statistics': 'statistics',
@@ -134,7 +143,7 @@ export function isLegalRoute(route: AppRoute): route is LegalRoute {
 }
 
 export function getActiveTabForRoute(route: AppRoute): NavTab | null {
-  if (isLegalRoute(route)) return null;
+  if (isLegalRoute(route) || route === 'verify') return null;
   if (route === 'ssc-chsl-typing-test' || route === '10-minute-typing-test') {
     return 'typing-test';
   }

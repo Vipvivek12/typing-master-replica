@@ -12,6 +12,7 @@ export type AppRoute =
   | NavTab
   | 'ssc-chsl-typing-test'
   | '10-minute-typing-test'
+  | 'verify'
   | LegalRoute;
 
 export type TestPreset = 'default' | 'ssc-chsl' | '10-minute';
