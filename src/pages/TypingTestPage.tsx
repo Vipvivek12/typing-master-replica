@@ -41,6 +41,10 @@ import {
   saveCustomDraft,
   saveCustomTests,
 } from '../utils/storage';
+import {
+  buildProblemKeysDrillText,
+  formatProblemKeysLabel,
+} from '../utils/problemKeysDrill';
 
 interface TypingTestPageProps {
   settings: UserSettings;
@@ -294,6 +298,27 @@ export function TypingTestPage({
   const durationLabel =
     DURATION_OPTIONS.find((d) => d.seconds === selectedDurationSec)?.label ?? '1 Minute';
 
+  const handlePracticeProblemKeys = useCallback(
+    (problemKeys: string[]) => {
+      const drillText = buildProblemKeysDrillText(problemKeys);
+      const keysLabel = formatProblemKeysLabel(problemKeys);
+      setSelectedDurationSec(120);
+      setActiveModernPassage({
+        id: `modern-problem-keys-${Date.now()}`,
+        title: `Problem Keys Drill (${keysLabel})`,
+        subtitleCategory: 'Targeted 2-Minute Drill',
+        text: drillText,
+        targetWpm: resolvedRunPassage.targetWpm,
+        minAccuracy: resolvedRunPassage.minAccuracy,
+        isCustom: true,
+      });
+      setLastResult(null);
+      setLastReport(null);
+      setIsTesting(true);
+    },
+    [resolvedRunPassage.minAccuracy, resolvedRunPassage.targetWpm]
+  );
+
   const getRankLabel = (wpm: number, acc: number) => {
     if (wpm >= 70 && acc >= 96) return 'Master Typist';
     if (wpm >= 50 && acc >= 94) return 'Touch Typing Pro';
@@ -414,6 +439,7 @@ export function TypingTestPage({
       <div className="space-y-5">
         {themeSwitcher}
         <TypingArena
+          key={activeModernPassage?.id ?? 'standard'}
           title={`Speed Test: ${resolvedRunPassage.title}`}
           subtitle={`${resolvedRunPassage.subtitleCategory} • ${durationLabel}`}
           text={effectiveText}
@@ -467,6 +493,7 @@ export function TypingTestPage({
             setLastReport(reportData);
             onCompleteTest(passageForRecord, durationLabel, res, reportData);
           }}
+          onPracticeProblemKeys={handlePracticeProblemKeys}
           nextLabel="Back to Test Setup"
           onNext={() => {
             setIsTesting(false);

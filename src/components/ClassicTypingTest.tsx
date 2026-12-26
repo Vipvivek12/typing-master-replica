@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -27,6 +28,10 @@ import type {
   WordBreakdownEntry,
 } from '../types/typing';
 import { formatDuration } from '../utils/metrics';
+import {
+  buildProblemKeysDrillText,
+  formatProblemKeysLabel,
+} from '../utils/problemKeysDrill';
 import { playKeySound, playSuccessChime } from '../utils/sound';
 import { createSessionId, normalizeCustomPassageText } from '../utils/storage';
 import { CustomTestBuilder } from './CustomTestBuilder';
@@ -530,6 +535,24 @@ export function ClassicTypingTest({
       defaultDurationMin: durationMin,
       isCustom: true,
       text: payload.text,
+    });
+  };
+
+  const handlePracticeProblemKeys = (keys: string[]) => {
+    const drillText = buildProblemKeysDrillText(keys);
+    const keysLabel = formatProblemKeysLabel(keys);
+    const passAcc = resultState?.passage.passAccuracy ?? 94;
+    const passWpm = resultState?.passage.passNetWpm ?? 30;
+    setDurationMin(2);
+    beginActiveSession({
+      id: `classic-problem-keys-${Date.now()}`,
+      title: `Problem Keys Drill (${keysLabel})`,
+      passSummary: `Targeted 2-minute drill for problem keys: ${keysLabel}`,
+      passAccuracy: passAcc,
+      passNetWpm: passWpm,
+      defaultDurationMin: 2,
+      isCustom: true,
+      text: drillText,
     });
   };
 
@@ -1484,6 +1507,29 @@ export function ClassicTypingTest({
                       <span className="text-[#2E9D44]">OK</span>
                     </div>
                   </div>
+
+                  {resultState.difficultKeys.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-600">
+                        Problem keys:{' '}
+                        <strong className="font-mono text-slate-800 uppercase">
+                          {resultState.difficultKeys.map((dk) => dk.key).join(', ')}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePracticeProblemKeys(
+                            resultState.difficultKeys.map((dk) => dk.key)
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-sm bg-[#0F62C5] px-3 py-1 text-xs font-bold text-white shadow-2xs transition hover:bg-[#0B52A8]"
+                      >
+                        <Target className="h-3.5 w-3.5" />
+                        Practice Problem Keys
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

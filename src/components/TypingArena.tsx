@@ -7,6 +7,7 @@ import {
   Play,
   RotateCcw,
   Star,
+  Target,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ interface TypingArenaProps {
   onToggleSound?: () => void;
   onBack?: () => void;
   onComplete: (result: TypingResultPayload) => void;
+  onPracticeProblemKeys?: (problemKeys: string[]) => void;
   nextLabel?: string;
   onNext?: () => void;
 }
@@ -83,6 +85,7 @@ export function TypingArena({
   onToggleSound,
   onBack,
   onComplete,
+  onPracticeProblemKeys,
   nextLabel,
   onNext,
 }: TypingArenaProps) {
@@ -443,7 +446,7 @@ export function TypingArena({
 
   const sessionProblemKeys = useMemo(() => {
     return Object.entries(keyStatsDeltaRef.current)
-      .filter(([k, v]) => k !== ' ' && v.errors > 0)
+      .filter(([k, v]) => k !== ' ' && k !== '\n' && k.trim().length > 0 && v.errors > 0)
       .sort((a, b) => b[1].errors - a[1].errors)
       .slice(0, 5);
   }, [resultSummary]);
@@ -738,6 +741,23 @@ export function TypingArena({
                       </div>
                     ))}
                   </div>
+                  {onPracticeProblemKeys && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/70 pt-3">
+                      <span className="text-[11px] font-medium text-amber-800">
+                        Launch a targeted 2-minute drill using these exact keys
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPracticeProblemKeys(sessionProblemKeys.map(([key]) => key))
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-500"
+                      >
+                        <Target className="h-3.5 w-3.5" />
+                        Practice Problem Keys
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
